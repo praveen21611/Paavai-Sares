@@ -1,0 +1,294 @@
+<!--
+Simple Catalogue Site for Saree/Kurti + Product Pages
+How to use:
+1. Save this file as index.html in a repo (e.g., praveen-shop) and push to GitHub.
+2. Put product images into /images/ inside the repo. Filenames below are examples.
+3. Edit the `PRODUCTS` array in the <script> section to add/modify products.
+   - Each product: id, title, category ('Saree' or 'Kurti'), price, description, colors (array)
+   - Each color: name and image filenames (array). Use many images per color if you want.
+4. Deploy: enable GitHub Pages on the repo (Settings → Pages → main branch / docs folder), or simply use GitHub Pages for the repo root.
+5. WhatsApp order: replace PHONE_NUMBER in the script with your number (international format, e.g. 9198XXXXXXXX)
+
+Notes:
+- This is a single-file static site that dynamically generates category pages and product detail pages.
+- No backend, no payment gateway. Orders flow by WhatsApp link prefilled with product details.
+- Images must be committed to the repo under /images/ to show up on GitHub Pages.
+
+-->
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Praveen's Sarees & Kurtis</title>
+  <style>
+    :root{--maxw:1100px;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial}
+    body{margin:0;background:#faf9f7;color:#222;font-family:var(--font)}
+    .container{max-width:var(--maxw);margin:18px auto;padding:16px}
+    header{display:flex;align-items:center;justify-content:space-between}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:64px;height:64px;border-radius:8px;background:#fff;border:1px solid #eee;display:flex;align-items:center;justify-content:center;font-weight:700}
+    h1{font-size:20px;margin:0}
+    p.lead{margin:2px 0 0;color:#555;font-size:13px}
+    .search-wrap{margin-top:14px;display:flex;gap:8px}
+    input.search{flex:1;padding:10px;border-radius:8px;border:1px solid #e2e2e2}
+    .cats{display:flex;gap:8px;margin:16px 0;flex-wrap:wrap}
+    .cat-btn{padding:8px 12px;border-radius:999px;border:1px solid #ddd;background:#fff;cursor:pointer}
+    .cat-btn.active{background:#222;color:#fff;border-color:#222}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+    .card{background:#fff;border-radius:10px;padding:10px;border:1px solid #eee;display:flex;flex-direction:column}
+    .thumb{height:210px;border-radius:8px;overflow:hidden;background:#f6f6f6;display:flex;align-items:center;justify-content:center}
+    .thumb img{max-width:100%;max-height:100%;object-fit:cover}
+    .title{font-weight:600;margin-top:8px;font-size:15px}
+    .price{margin-top:6px;color:#0b8457;font-weight:700}
+    .btn{margin-top:auto;padding:8px 10px;border-radius:8px;border:0;background:#0b8457;color:#fff;cursor:pointer}
+
+    /* Modal / product page */
+    .modal{position:fixed;inset:0;background:rgba(0,0,0,0.6);display:none;align-items:center;justify-content:center;padding:18px}
+    .modal.open{display:flex}
+    .sheet{background:#fff;border-radius:10px;max-width:900px;width:100%;max-height:90vh;overflow:auto;padding:16px}
+    .sheet-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    .gallery{border-radius:8px;overflow:hidden}
+    .main-img{height:420px;display:flex;align-items:center;justify-content:center;background:#fafafa}
+    .main-img img{max-width:100%;max-height:100%;object-fit:contain}
+    .swatches{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    .sw{padding:6px 8px;border-radius:8px;border:1px solid #eee;cursor:pointer}
+    .sw.active{outline:3px solid #0b8457}
+    .desc{font-size:14px;color:#444}
+    .order-row{display:flex;gap:8px;align-items:center;margin-top:12px}
+    .whatsapp{background:#25D366;border:0;padding:10px 12px;border-radius:8px;color:#fff;font-weight:700}
+
+    footer{margin-top:18px;padding:12px;text-align:center;color:#777;font-size:13px}
+
+    @media (max-width:800px){.sheet-grid{grid-template-columns:1fr}
+      .main-img{height:320px}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">PK</div>
+        <div>
+          <h1>Praveen's Sarees & Kurtis</h1>
+          <p class="lead">Local touch. Many colours. WhatsApp orders.</p>
+        </div>
+      </div>
+      <div>
+        <small>Contact: <span id="contact-phone">+91-XXXXXXXXXX</span></small>
+      </div>
+    </header>
+
+    <div class="search-wrap">
+      <input id="search" class="search" placeholder="Search saree, kurti, colour..." />
+      <button id="clearSearch" class="cat-btn">Clear</button>
+    </div>
+
+    <div class="cats" id="cats"></div>
+
+    <div id="list" class="grid"></div>
+
+    <footer>Made with ❤️ — Edit products array in the HTML file to update items.</footer>
+  </div>
+
+  <!-- Modal for product detail -->
+  <div id="modal" class="modal" role="dialog" aria-hidden="true">
+    <div class="sheet">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div id="p-title" style="font-weight:700;font-size:18px"></div>
+        <button id="closeModal" class="cat-btn">Close</button>
+      </div>
+      <div class="sheet-grid">
+        <div>
+          <div class="gallery">
+            <div class="main-img" id="mainImgWrap"><img id="mainImg" src="" alt="product image"></div>
+            <div class="swatches" id="swatches"></div>
+          </div>
+        </div>
+        <div>
+          <div style="display:flex;flex-direction:column;height:100%">
+            <div class="price" id="p-price"></div>
+            <div style="margin-top:8px;color:#666" id="p-category"></div>
+            <div class="desc" id="p-desc"></div>
+            <div class="order-row">
+              <select id="chosenColor" style="padding:8px;border-radius:8px;border:1px solid #ddd"></select>
+              <input id="qty" type="number" value="1" min="1" style="width:80px;padding:8px;border-radius:8px;border:1px solid #ddd">
+            </div>
+            <div style="margin-top:auto">
+              <button id="whatsappBtn" class="whatsapp">Order on WhatsApp</button>
+              <button id="addToCart" class="btn">Save to wishlist</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ============ EDIT THIS =============
+    const PHONE_NUMBER = '9198XXXXXXXX'; // replace with your number in international format WITHOUT +
+
+    // Example product structure. Add more products as needed.
+    // images live in /images/ folder. Use many image filenames per color.
+    const PRODUCTS = [
+      {
+        id: 's1',
+        title: 'Silk Designer Saree',
+        category: 'Saree',
+        price: '2599',
+        description: 'Soft silk saree with zari border. Many colours available.',
+        colors: [
+          {name:'Red', images:['s1-red-1.jpg','s1-red-2.jpg']},
+          {name:'Blue', images:['s1-blue-1.jpg','s1-blue-2.jpg']},
+          {name:'Green', images:['s1-green-1.jpg']}
+        ]
+      },
+      {
+        id: 'k1',
+        title: 'Printed Cotton Kurti',
+        category: 'Kurti',
+        price: '899',
+        description: 'Breathable cotton kurti. Casual and easy to style.',
+        colors: [
+          {name:'Yellow', images:['k1-yellow-1.jpg','k1-yellow-2.jpg']},
+          {name:'Pink', images:['k1-pink-1.jpg']},
+          {name:'Black', images:['k1-black-1.jpg','k1-black-2.jpg','k1-black-3.jpg']}
+        ]
+      }
+    ];
+    // =====================================
+
+    const catsEl = document.getElementById('cats');
+    const listEl = document.getElementById('list');
+    const searchEl = document.getElementById('search');
+    const clearSearch = document.getElementById('clearSearch');
+    const modal = document.getElementById('modal');
+    const pTitle = document.getElementById('p-title');
+    const pPrice = document.getElementById('p-price');
+    const pDesc = document.getElementById('p-desc');
+    const pCategory = document.getElementById('p-category');
+    const swatches = document.getElementById('swatches');
+    const mainImg = document.getElementById('mainImg');
+    const mainImgWrap = document.getElementById('mainImgWrap');
+    const closeModal = document.getElementById('closeModal');
+    const chosenColor = document.getElementById('chosenColor');
+    const whatsappBtn = document.getElementById('whatsappBtn');
+    const qtyEl = document.getElementById('qty');
+    const contactPhone = document.getElementById('contact-phone');
+
+    contactPhone.innerText = '+' + PHONE_NUMBER.replace(/(\d{2})(\d+)/,'$1-$2');
+
+    let activeCat = 'All';
+
+    function uniqueCategories(){
+      const set = new Set(PRODUCTS.map(p=>p.category));
+      return ['All',...set];
+    }
+
+    function renderCats(){
+      catsEl.innerHTML='';
+      uniqueCategories().forEach(c=>{
+        const b = document.createElement('button');
+        b.className='cat-btn'+(c===activeCat?' active':'');
+        b.innerText=c;
+        b.onclick=()=>{activeCat=c;renderCats();renderList();}
+        catsEl.appendChild(b);
+      })
+    }
+
+    function productThumb(p){
+      // pick first image available
+      const firstImg = (p.colors[0] && p.colors[0].images[0]) || '';
+      return `
+        <div class="card">
+          <div class="thumb"><img src="/images/${firstImg}" alt="${p.title}"></div>
+          <div class="title">${p.title}</div>
+          <div class="price">₹ ${p.price}</div>
+          <button class="btn" onclick="openProduct('${p.id}')">View</button>
+        </div>`;
+    }
+
+    function renderList(){
+      const q = searchEl.value.trim().toLowerCase();
+      const filtered = PRODUCTS.filter(p=>{
+        if(activeCat!=='All' && p.category!==activeCat) return false;
+        if(!q) return true;
+        return p.title.toLowerCase().includes(q) || p.description.toLowerCase().includes(q) || p.colors.some(c=>c.name.toLowerCase().includes(q));
+      });
+      listEl.innerHTML = filtered.map(p=>productThumb(p)).join('') || '<div style="padding:20px;color:#666">No products found.</div>';
+    }
+
+    searchEl.addEventListener('input',()=>renderList());
+    clearSearch.onclick=()=>{searchEl.value='';renderList();}
+
+    function findProduct(id){return PRODUCTS.find(p=>p.id===id)}
+
+    window.openProduct = function(id){
+      const p = findProduct(id);
+      if(!p) return;
+      pTitle.innerText = p.title;
+      pPrice.innerText = '₹ ' + p.price;
+      pDesc.innerText = p.description;
+      pCategory.innerText = p.category;
+      // swatches
+      swatches.innerHTML = '';
+      chosenColor.innerHTML = '';
+      p.colors.forEach((c,idx)=>{
+        const sw = document.createElement('button');
+        sw.className='sw'+(idx===0? ' active':'');
+        sw.innerText = c.name;
+        sw.onclick = ()=>{selectColor(p.id,idx)};
+        swatches.appendChild(sw);
+        // select opts
+        const opt = document.createElement('option'); opt.value = idx; opt.innerText = c.name;
+        chosenColor.appendChild(opt);
+      });
+
+      chosenColor.onchange = ()=> selectColor(p.id, Number(chosenColor.value));
+
+      // load first image
+      selectColor(p.id,0);
+
+      whatsappBtn.onclick = ()=>{
+        const colorIdx = Number(chosenColor.value||0);
+        const color = p.colors[colorIdx].name;
+        const qty = qtyEl.value||1;
+        const msg = `Hello%20I%20want%20to%20order%20${encodeURIComponent(p.title)}%20(${encodeURIComponent(color)})%20Qty:%20${qty}%20-%20ID:${p.id}`;
+        const url = `https://wa.me/${PHONE_NUMBER}?text=${msg}`;
+        window.open(url,'_blank');
+      }
+
+      modal.classList.add('open');
+      modal.setAttribute('aria-hidden','false');
+    }
+
+    closeModal.onclick = ()=>{modal.classList.remove('open');modal.setAttribute('aria-hidden','true')}
+    modal.onclick = (e)=>{ if(e.target===modal) closeModal.onclick(); }
+
+    function selectColor(pid, colorIdx){
+      const p = findProduct(pid);
+      if(!p) return;
+      // update active swatch visuals
+      Array.from(swatches.children).forEach((c,i)=>c.classList.toggle('active', i===colorIdx));
+      chosenColor.value = colorIdx;
+      const imgs = p.colors[colorIdx].images;
+      const img = (imgs && imgs[0]) ? `/images/${imgs[0]}` : '';
+      mainImg.src = img;
+      mainImg.alt = p.title + ' - ' + p.colors[colorIdx].name;
+      // if there are multiple images for color, allow click to cycle
+      mainImgWrap.onclick = ()=>{
+        if(!imgs || imgs.length===0) return;
+        // rotate images
+        const current = imgs.indexOf(mainImg.src.split('/').pop());
+        const next = (current+1) % imgs.length;
+        mainImg.src = `/images/${imgs[next]}`;
+      }
+    }
+
+    // init
+    renderCats(); renderList();
+
+  </script>
+</body>
+</html>
